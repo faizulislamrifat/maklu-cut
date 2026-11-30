@@ -14,6 +14,8 @@ W, H = config.OUT_W, config.OUT_H
 STYLES = {
     "bounce": {"label": "Bounce", "font": "Poppins ExtraBold", "size": 132, "base": "FFFFFF", "active": "00F0FF",
                "strong": "FFFFFF", "outline": 7, "pop": 112, "upper": True, "per": 3},
+    "hormozi": {"label": "Hormozi (Viral Emojis)", "font": "Poppins ExtraBold", "size": 136, "base": "FFFFFF", "active": "00F0FF",
+                "strong": "00FF7F", "outline": 8, "pop": 125, "upper": True, "per": 2, "emojis": True},
     "hype": {"label": "Hype", "font": "Anton", "size": 152, "base": "FFFFFF", "active": "3C3CFF",
              "strong": "00D7FF", "outline": 7, "pop": 114, "upper": True, "per": 2},
     "clean": {"label": "Clean", "font": "Poppins ExtraBold", "size": 100, "base": "FFFFFF", "active": "6BD7FF",
@@ -24,6 +26,26 @@ STYLES = {
                   "strong": "00D7FF", "outline": 7, "pop": 110, "upper": False, "per": 3},
     "maklu": {"label": "MAKLU (Orange)", "font": "Hind Siliguri", "size": 132, "base": "FFFFFF", "active": "3062FE",
               "strong": "3062FE", "outline": 7, "pop": 114, "upper": False, "per": 3},
+}
+
+EMOJI_KEYWORDS = {
+    "shock": "😱", "omg": "😱", "unbelievable": "😱", "অবাক": "😱", "অবিশ্বাস্য": "😱", "চমকে": "😱", "ভয়ংকর": "😱",
+    "secret": "🤫", "গোপন": "🤫", "রহস্য": "🤫",
+    "fire": "🔥", "hype": "🔥", "viral": "🔥", "hot": "🔥", "সেরা": "🔥", "আগুন": "🔥", "দারুণ": "🔥",
+    "mindblown": "🤯", "insane": "🤯", "crazy": "🤯", "পাগল": "🤯", "মাথা": "🤯", "অসাধারণ": "🤯",
+    "money": "💰", "cash": "💰", "rich": "💰", "dollar": "💰", "টাকা": "💰", "লাভ": "💰", "ব্যবসা": "💰", "ধনী": "💰", "কোটি": "💰",
+    "idea": "💡", "tip": "💡", "think": "💡", "বুদ্ধি": "💡", "উপায়": "💡", "টিপস": "💡",
+    "rocket": "🚀", "grow": "🚀", "success": "🚀", "fast": "🚀", "উন্নতি": "🚀", "সফল": "🚀", "দ্রুত": "🚀",
+    "target": "🎯", "goal": "🎯", "focus": "🎯", "লক্ষ্য": "🎯", "টার্গেট": "🎯", "সঠিক": "🎯",
+    "warning": "⚠️", "danger": "⚠️", "alert": "⚠️", "বিপদ": "⚠️", "সতর্ক": "⚠️", "সাবধান": "⚠️", "সতর্কতা": "⚠️",
+    "100": "💯", "win": "🏆", "champion": "🏆", "জিত": "🏆",
+    "stop": "🛑", "no": "❌", "wrong": "❌", "ভুল": "❌",
+    "dead": "💀", "skull": "💀", "lol": "😂", "laugh": "😂", "হাসি": "😂",
+    "love": "❤️", "heart": "❤️", "ভালোবাসা": "❤️",
+}
+
+CATEGORY_EMOJIS = {
+    "funny": "😂", "fail": "🤦‍♂️", "clutch": "🔥", "rage": "🤬", "shock": "😱", "take": "💡", "story": "✨", "other": "🔥"
 }
 HOOK = {"font": "Poppins ExtraBold", "size": 96, "ink": "14100E", "box": "FFFFFF", "pad_x": 36, "pad_y": 22, "radius": 26,
         "max_w": 900}
@@ -221,10 +243,16 @@ def _hook_events(hook, dur, y, out_w=None):
 
 
 def build_ass(words, start, end, hook, style_name, highlight, hook_y, cap_y,
-              out_w=None, out_h=None, position=None, color=None, size=None, animation=None) -> str:
+              out_w=None, out_h=None, position=None, color=None, size=None, animation=None,
+              emojis=None, category="") -> str:
     out_w = out_w or W
     out_h = out_h or H
     st = dict(STYLES.get(style_name, STYLES["bounce"]))
+
+    use_emojis = bool(emojis if emojis is not None else st.get("emojis", False))
+    if use_emojis and hook and not any(ch in hook for ch in "🔥😱💡🚀🤯💰⚠️❌✅🎯👏🤫💀❤️😂"):
+        cat_em = CATEGORY_EMOJIS.get(str(category).lower(), "🔥")
+        hook = f"{hook} {cat_em}"
 
     # Position override
     if position == "top":
@@ -294,6 +322,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         texts = []
         for x in g:
             t = re.sub(r"[.,;:]+$", "", x["w"])
+            if use_emojis:
+                clean_word = _key(t)
+                word_emoji = None
+                for kw, em in EMOJI_KEYWORDS.items():
+                    if kw in clean_word or kw in x["w"].lower():
+                        word_emoji = em
+                        break
+                if not word_emoji and clean_word in strong:
+                    word_emoji = CATEGORY_EMOJIS.get(str(category).lower(), "🔥")
+                if word_emoji:
+                    t = f"{word_emoji} {t}"
             texts.append(t.upper() if st["upper"] else t)
 
         # Check if the chosen font can draw these texts
@@ -371,7 +410,9 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
                     position=clip.get("caption_pos"),
                     color=clip.get("caption_color"),
                     size=clip.get("caption_size"),
-                    animation=clip.get("caption_animation"))
+                    animation=clip.get("caption_animation"),
+                    emojis=clip.get("emojis"),
+                    category=clip.get("category", ""))
     # The clip is made in a short work folder and moved into place afterwards. The caption step of ffmpeg cannot
     # open files whose full path is longer than 260 characters on Windows, which a data folder deep inside other
     # folders easily reaches. Inside the work folder every name is short and relative (a drive colon would also
