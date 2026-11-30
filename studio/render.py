@@ -114,6 +114,7 @@ def install_fonts():
 
 
 LAYOUTS = {
+    "reframe": "9:16 Smart Auto-Reframe (Face & Speaker Tracking)",
     "blur": "9:16 Full frame + blurred fill",
     "zoom": "9:16 Zoomed in + blurred fill",
     "crop": "9:16 Fill the screen (centre crop)",
@@ -193,7 +194,7 @@ def geometry(src_w, src_h, layout):
         fg_h = h
         top = (h - fg_h) // 2
         return layout, fg_h, 150, 920
-    if src_h >= src_w and layout != "crop":
+    if src_h >= src_w and layout not in ("crop", "reframe"):
         layout = "crop"  # already vertical or square: nothing to gain from a blurred fill
     if layout == "blur":
         fg_h = min(H, int(round(W * src_h / src_w / 2)) * 2)
@@ -202,7 +203,7 @@ def geometry(src_w, src_h, layout):
     else:
         fg_h = H
     top = (H - fg_h) // 2
-    if layout == "crop":
+    if layout in ("crop", "reframe"):
         return layout, fg_h, 300, 1380
     return layout, fg_h, max(230, top - 190), min(1640, top + fg_h + 180)
 
@@ -379,11 +380,65 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return head + "\n".join(ev) + "\n"
 
 
-def _filter(layout, fg_h, w=None, h=None):
+def detect_speaker_crop_x(src: Path, start: float, end: float, src_w: int, src_h: int, out_w: int, out_h: int) -> int:
+    """Detects active speaker / face across clip timeframe and returns the optimal horizontal crop offset."""
+    scaled_w = int(round(src_w * (out_h / src_h)))
+    max_crop_x = max(0, scaled_w - out_w)
+    default_crop_x = max_crop_x // 2
+    if max_crop_x <= 0:
+        return 0
+
+    duration = max(0.1, end - start)
+    sample_points = [start + duration * p for p in (0.15, 0.3, 0.5, 0.7, 0.85)]
+    try:
+        import statistics
+        import cv2
+
+        cascade_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        face_cascade = cv2.CascadeClassifier(cascade_path)
+        cap = cv2.VideoCapture(str(src))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+
+        detected_centers_x = []
+        sample_w = 640
+        sample_h = max(1, int(round(sample_w * src_h / src_w)))
+
+        for t in sample_points:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(t * fps))
+            ret, frame = cap.read()
+            if not ret or frame is None:
+                continue
+            small = cv2.resize(frame, (sample_w, sample_h))
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+            faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=3, minSize=(25, 25))
+            if len(faces) > 0:
+                largest = max(faces, key=lambda f: f[2] * f[3])
+                fx, fy, fw, fh = largest
+                face_center_x_orig = (fx + fw / 2.0) * (src_w / sample_w)
+                detected_centers_x.append(face_center_x_orig)
+        cap.release()
+
+        if detected_centers_x:
+            med_x = statistics.median(detected_centers_x)
+            scaled_face_x = med_x * (scaled_w / src_w)
+            desired_x = int(round(scaled_face_x - out_w / 2.0))
+            crop_x = max(0, min(max_crop_x, desired_x))
+            if crop_x % 2 != 0:
+                crop_x -= 1
+            return max(0, crop_x)
+    except Exception:
+        pass
+    return default_crop_x
+
+
+def _filter(layout, fg_h, w=None, h=None, crop_x=None):
     if w is None or h is None:
         w, h = W, H
     if layout == "crop":
         return f"[0:v]fps={config.OUT_FPS},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1[v0];"
+    if layout == "reframe":
+        crop_spec = f"{w}:{h}" if crop_x is None else f"{w}:{h}:{crop_x}:0"
+        return f"[0:v]fps={config.OUT_FPS},scale={w}:{h}:force_original_aspect_ratio=increase,crop={crop_spec},setsar=1[v0];"
     bg_w = 480 if w > h else (360 if w == h else 270)
     bg_h = int(bg_w * h / w)
     return (f"[0:v]fps={config.OUT_FPS},split=2[a][b];"
@@ -404,6 +459,9 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
     layout_name = clip.get("layout", "blur")
     out_w, out_h = get_dimensions(layout_name)
     layout, fg_h, hook_y, cap_y = geometry(src_w, src_h, layout_name)
+    crop_x = None
+    if layout_name == "reframe":
+        crop_x = detect_speaker_crop_x(src, start, end, src_w, src_h, out_w, out_h)
     ass = build_ass(words if clip.get("captions", True) else [], start, end, clip.get("hook", ""), clip.get("style", "bounce"),
                     clip.get("highlight_words", []), hook_y, cap_y,
                     out_w=out_w, out_h=out_h,
@@ -419,12 +477,12 @@ def render_clip(src: Path, out_dir: Path, name: str, clip: dict, words: list, sr
     # break the filter syntax).
     work = Path(tempfile.mkdtemp(prefix="pk"))
     try:
-        return _render_in(work, src, out_dir, name, start, end, layout, fg_h, ass, out_w=out_w, out_h=out_h)
+        return _render_in(work, src, out_dir, name, start, end, layout, fg_h, ass, out_w=out_w, out_h=out_h, crop_x=crop_x)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layout, fg_h, ass: str, out_w=None, out_h=None) -> dict:
+def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layout, fg_h, ass: str, out_w=None, out_h=None, crop_x=None) -> dict:
     global _qsv_ok
     if out_w is None or out_h is None:
         out_w, out_h = W, H
@@ -432,7 +490,7 @@ def _render_in(work: Path, src: Path, out_dir: Path, name: str, start, end, layo
     (work / "f").mkdir()
     for f in config.FONTS_DIR.glob("*.ttf"):
         shutil.copyfile(f, work / "f" / f.name)
-    fc = _filter(layout, fg_h, w=out_w, h=out_h) + f"[v0]ass={name}.ass:fontsdir=f[v]"
+    fc = _filter(layout, fg_h, w=out_w, h=out_h, crop_x=crop_x) + f"[v0]ass={name}.ass:fontsdir=f[v]"
     base = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{end - start:.2f}", "-i", str(src),
             "-filter_complex", fc, "-map", "[v]", "-map", "0:a:0", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
             "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-pix_fmt"]

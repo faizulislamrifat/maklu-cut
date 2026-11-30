@@ -101,6 +101,13 @@ def main(data):
             ass = encode.call_args.args[-1]
             check("the renderer honors captions off even when it receives spoken words",
                   not has_dialogue(ass, "Cap") and has_dialogue(ass, "Hook", "KEEP THE HOOK"))
+
+            # Test layout geometry and speaker detection for reframe
+            g_layout, g_fgh, g_hook_y, g_cap_y = render.geometry(1920, 1080, "reframe")
+            check("reframe layout uses full height crop geometry", g_layout == "reframe" and g_fgh == render.H)
+            check("reframe is recognized in render.LAYOUTS", "reframe" in render.LAYOUTS)
+            cx = render.detect_speaker_crop_x(Path(data) / "non_existent.mp4", 0.0, 5.0, 1920, 1080, 1080, 1920)
+            check("speaker crop falls back safely to center crop", cx == (int(round(1920 * 1920 / 1080)) - 1080) // 2)
     finally:
         db.engine.dispose()
 
