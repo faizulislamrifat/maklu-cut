@@ -7,7 +7,7 @@ secrets/
 *.key
 *service-account*.json
 *client_secret*.json
-data/
+/data/
 storage.json
 *.db
 *.db-wal

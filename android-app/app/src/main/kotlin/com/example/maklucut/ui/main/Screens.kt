@@ -9,6 +9,7 @@ import android.net.Uri
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -145,34 +146,39 @@ fun DirectDownloadDialog(
                     fontWeight = FontWeight.Bold
                 )
 
-                // 720p HD Direct Download
+                // 1. Super Fast Download (360p - Instant 3-5s)
                 Button(
-                    onClick = { startDirectVideoDownload("720") },
+                    onClick = { startDirectVideoDownload("360") },
                     enabled = !isResolving,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp),
+                        .height(48.dp),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
                 ) {
                     if (isResolving) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(statusText, fontSize = 12.sp)
                     } else {
-                        Text("⚡ সরাসরি MP4 ডাউনলোড (720p HD)", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("⚡ সুপার ফাস্ট ডাউনলোড (৩-৫ সেকেন্ড)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                        }
                     }
                 }
 
-                // 360p Fast Download
+                // 2. High Quality 720p HD Direct Download
                 OutlinedButton(
-                    onClick = { startDirectVideoDownload("360") },
+                    onClick = { startDirectVideoDownload("720") },
                     enabled = !isResolving,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = BorderStroke(1.dp, Color(0xFF1565C0))
                 ) {
-                    Text("⚡ দ্রুত ডাউনলোড (360p Standard)", fontSize = 12.sp)
+                    Text("🎬 হাই কোয়ালিটি ডাউনলোড (720p HD)", fontSize = 12.sp, color = Color(0xFF90CAF9))
                 }
 
                 if (errorMsg != null) {
@@ -375,15 +381,15 @@ fun HomeScreen(
         scope.launch {
             isLoading = true
             errorMessage = null
-            statusText = "১/৩: ভিডিওর টাইটেল ও অডিও স্ক্যান হচ্ছে..."
+            statusText = "১/৩: ভিডিওর টাইটেল ও বিষয়বস্তু স্ক্যান হচ্ছে..."
             try {
                 val video = YouTubeHelper.fetchVideoDetails(videoId)
                 activeVideo = video
 
-                statusText = "২/৩: সাবটাইটেল ও ট্রান্সক্রিপ্ট সংগ্রহ হচ্ছে..."
-                delay(400)
+                statusText = "২/৩: ভিডিওর দৈর্ঘ্য ও বিষয়ভিত্তিক মূল কথা বিশ্লেষণ হচ্ছে..."
+                delay(350)
 
-                statusText = "৩/৩: Gemini AI সেরা ভাইরাল মোমেন্ট নির্বাচন করছে..."
+                statusText = "৩/৩: AI একক বিষয়ের স্বয়ংসম্পূর্ণ ভাইরাল ক্লিপ তৈরি করছে..."
                 val foundClips = GeminiScout.scoutClips(
                     video = video,
                     apiKey = apiKey,

@@ -39,6 +39,7 @@ are where the live chat suddenly got much busier, which usually means viewers re
 Video title: {title}
 Channel: {uploader}
 
+Analyze the video to recognize its genre (e.g. podcast interview, debate, comedy, lecture, tutorial) and understand its main themes.
 Pick up to {n} moments that would work as standalone clips for someone who has never seen the video/stream:
 viral debate points, witty comebacks, high-energy laughter/funny moments, shocking reveals, life lessons/stories with a payoff, clutch plays, or emotional turning points.
 """
@@ -52,6 +53,9 @@ Most checks should return []. Only return a moment you would stop scrolling for.
 RULES = """
 Rules:
 - Each clip is {min_len} to {max_len} seconds. Use the [seconds] values for start and end.
+- STRICT TOPICAL INTEGRITY: Every clip MUST focus strictly on ONE single cohesive topic, question, story, debate, or argument.
+- ABSOLUTELY NO TOPIC-MIXING: Never start in one topic and end in a different topic! Never cut across a subject transition.
+- SELF-CONTAINED VALUE (মূল কথা): A viewer must be able to understand the complete core message ('মূল কথা') from start to finish without needing prior context. The clip must have a clear setup/premise, the main discussion/insight, and conclude cleanly on the speaker's final takeaway, punchline, or finished thought.
 - Start on the setup line, not mid-sentence. End right after the payoff or reaction, on the last word of a
   complete sentence: never in the middle of a sentence or a thought. The clip must make sense on its own.
 - Do not pick intros, sponsor reads, "like and subscribe", or dead air.
