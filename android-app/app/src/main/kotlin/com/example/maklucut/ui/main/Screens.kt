@@ -930,12 +930,41 @@ fun ClipDetailScreen(
     var subtitleFontSize by remember { mutableFloatStateOf(18f) }
     var subtitlePosition by remember { mutableStateOf("BOTTOM") } // "BOTTOM", "MIDDLE", "TOP"
 
+    // Timeline trimming & fine-tuning state
+    var curStartSeconds by remember { mutableIntStateOf(clip.startSeconds) }
+    var curEndSeconds by remember { mutableIntStateOf(clip.endSeconds) }
+
+    // Editable text state
+    var curHook by remember { mutableStateOf(clip.hook) }
+    var curSubtitles by remember { mutableStateOf(clip.subtitles) }
+    var curTitle by remember { mutableStateOf(clip.title) }
+    var isEditingText by remember { mutableStateOf(false) }
+
+    fun formatSecondsToTime(sec: Int): String {
+        val s = sec.coerceAtLeast(0)
+        val m = s / 60
+        val remainder = s % 60
+        return String.format("%02d:%02d", m, remainder)
+    }
+
+    val activeClip = remember(curStartSeconds, curEndSeconds, curHook, curSubtitles, curTitle) {
+        clip.copy(
+            start = formatSecondsToTime(curStartSeconds),
+            end = formatSecondsToTime(curEndSeconds),
+            startSeconds = curStartSeconds,
+            endSeconds = curEndSeconds,
+            hook = curHook,
+            title = curTitle,
+            subtitles = curSubtitles
+        )
+    }
+
     var showDownloadDialog by remember { mutableStateOf(false) }
 
     if (showDownloadDialog) {
         DirectDownloadDialog(
             video = video,
-            clip = clip,
+            clip = activeClip,
             onDismiss = { showDownloadDialog = false }
         )
     }
@@ -946,7 +975,7 @@ fun ClipDetailScreen(
             .background(Color(0xFF141416))
     ) {
         TopBar(
-            title = "${clip.start} - ${clip.end}",
+            title = "${activeClip.start} - ${activeClip.end}",
             onBack = onBack
         )
 
@@ -977,33 +1006,35 @@ fun ClipDetailScreen(
                             .background(Color.Black),
                         contentAlignment = Alignment.Center
                     ) {
-                        // YouTube iframe embed
-                        AndroidView(
-                            factory = { ctx ->
-                                WebView(ctx).apply {
-                                    settings.javaScriptEnabled = true
-                                    settings.domStorageEnabled = true
-                                    settings.mediaPlaybackRequiresUserGesture = false
-                                    val html = """
-                                        <!DOCTYPE html>
-                                        <html>
-                                        <head>
-                                            <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-                                            <style>
-                                                body, html { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
-                                                iframe { width:100%; height:100%; border:none; }
-                                            </style>
-                                        </head>
-                                        <body>
-                                            <iframe src="https://www.youtube.com/embed/${video.id}?start=${clip.startSeconds}&end=${clip.endSeconds}&autoplay=1&playsinline=1&controls=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-                                        </body>
-                                        </html>
-                                    """.trimIndent()
-                                    loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
-                                }
-                            },
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        // YouTube iframe embed with dynamic key for instant seek reload
+                        key(activeClip.startSeconds, activeClip.endSeconds) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    WebView(ctx).apply {
+                                        settings.javaScriptEnabled = true
+                                        settings.domStorageEnabled = true
+                                        settings.mediaPlaybackRequiresUserGesture = false
+                                        val html = """
+                                            <!DOCTYPE html>
+                                            <html>
+                                            <head>
+                                                <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+                                                <style>
+                                                    body, html { margin:0; padding:0; width:100%; height:100%; background:#000; overflow:hidden; }
+                                                    iframe { width:100%; height:100%; border:none; }
+                                                </style>
+                                            </head>
+                                            <body>
+                                                <iframe src="https://www.youtube.com/embed/${video.id}?start=${activeClip.startSeconds}&end=${activeClip.endSeconds}&autoplay=1&playsinline=1&controls=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                                            </body>
+                                            </html>
+                                        """.trimIndent()
+                                        loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "UTF-8", null)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
 
                         // Aspect ratio crop guide overlay
                         if (selectedRatio == "9:16") {
@@ -1040,7 +1071,7 @@ fun ClipDetailScreen(
                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Text(
-                                    text = clip.hook,
+                                    text = activeClip.hook,
                                     color = subtitleColor,
                                     fontSize = subtitleFontSize.sp,
                                     fontWeight = FontWeight.Black,
@@ -1052,7 +1083,7 @@ fun ClipDetailScreen(
                 }
             }
 
-            // Aspect Ratio Selector
+            // 1. Aspect Ratio Selector
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1096,7 +1127,145 @@ fun ClipDetailScreen(
                 }
             }
 
-            // Subtitle Customization
+            // 2. Timeline Trimmer & Fine-Tuning Card
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E24))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "✂️ টাইমলাইন ট্রিমার (Timeline Trimmer):",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            val clipDuration = (curEndSeconds - curStartSeconds).coerceAtLeast(1)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFF2E7D32))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "দৈর্ঘ্য: ${clipDuration}s",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Start Time Adjuster
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("শুরু (Start Time):", color = Color(0xFFA0A0A8), fontSize = 11.sp)
+                                Text(formatSecondsToTime(curStartSeconds), color = Color(0xFF00E5FF), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(
+                                    onClick = { curStartSeconds = (curStartSeconds - 5).coerceAtLeast(0) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("-5s", fontSize = 11.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { curStartSeconds = (curStartSeconds - 1).coerceAtLeast(0) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("-1s", fontSize = 11.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { curStartSeconds = (curStartSeconds + 1).coerceAtMost(curEndSeconds - 5) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("+1s", fontSize = 11.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { curStartSeconds = (curStartSeconds + 5).coerceAtMost(curEndSeconds - 5) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("+5s", fontSize = 11.sp, color = Color.White)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+                        HorizontalDivider(color = Color(0xFF2A2A32))
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // End Time Adjuster
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("শেষ (End Time):", color = Color(0xFFA0A0A8), fontSize = 11.sp)
+                                Text(formatSecondsToTime(curEndSeconds), color = Color(0xFFFF9100), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(
+                                    onClick = { curEndSeconds = (curEndSeconds - 5).coerceAtLeast(curStartSeconds + 5) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("-5s", fontSize = 11.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { curEndSeconds = (curEndSeconds - 1).coerceAtLeast(curStartSeconds + 5) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("-1s", fontSize = 11.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { curEndSeconds += 1 },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("+1s", fontSize = 11.sp, color = Color.White)
+                                }
+                                Button(
+                                    onClick = { curEndSeconds += 5 },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A2A32)),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text("+5s", fontSize = 11.sp, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Subtitle Customization
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1168,7 +1337,7 @@ fun ClipDetailScreen(
                 }
             }
 
-            // Clip Details & Subtitles Text
+            // 4. Clip Details & Editable Subtitles Script
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1176,29 +1345,78 @@ fun ClipDetailScreen(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1E24))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = "📝 হুক ও সাবটাইটেল স্ক্রিপ্ট:",
-                            color = Color(0xFF9E9EA4),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "📝 হুক ও সাবটাইটেল স্ক্রিপ্ট:",
+                                color = Color(0xFF9E9EA4),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            TextButton(
+                                onClick = { isEditingText = !isEditingText },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (isEditingText) "💾 সেভ করুন" else "✏️ এডিট করুন",
+                                    color = if (isEditingText) Color(0xFF00E676) else Color(0xFF00E5FF),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = clip.hook,
-                            color = Color(0xFFFFD700),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = clip.subtitles.ifBlank { "টাইমস্ট্যাম্প অনুযায়ী সাবটাইটেল স্বয়ংক্রিয়ভাবে যুক্ত করা আছে।" },
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp
-                        )
+
+                        if (isEditingText) {
+                            OutlinedTextField(
+                                value = curHook,
+                                onValueChange = { curHook = it },
+                                label = { Text("ভিডিওর বোল্ড হুক টেক্সট", fontSize = 11.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color(0xFFFFD700),
+                                    unfocusedTextColor = Color(0xFFFFD700),
+                                    focusedBorderColor = Color(0xFFFFD700),
+                                    unfocusedBorderColor = Color(0xFF33333E)
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = curSubtitles,
+                                onValueChange = { curSubtitles = it },
+                                label = { Text("সাবটাইটেল ডায়লগ", fontSize = 11.sp) },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 3,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    focusedBorderColor = Color(0xFF00E5FF),
+                                    unfocusedBorderColor = Color(0xFF33333E)
+                                )
+                            )
+                        } else {
+                            Text(
+                                text = activeClip.hook,
+                                color = Color(0xFFFFD700),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = activeClip.subtitles.ifBlank { "টাইমস্ট্যাম্প অনুযায়ী সাবটাইটেল স্বয়ংক্রিয়ভাবে যুক্ত করা আছে।" },
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp
+                            )
+                        }
+
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = clip.hashtags,
+                            text = activeClip.hashtags,
                             color = Color(0xFF81D4FA),
                             fontSize = 12.sp
                         )
@@ -1206,7 +1424,7 @@ fun ClipDetailScreen(
                 }
             }
 
-            // Direct Actions: DOWNLOAD (Direct in-app), YouTube, Copy, Share
+            // 5. Direct Actions: DOWNLOAD, YouTube, Copy, 1-Click Social Share
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Big In-App Download Button
@@ -1221,11 +1439,41 @@ fun ClipDetailScreen(
                         Text("📥 সরাসরি ফোনে ভিডিও ডাউনলোড করুন", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
 
+                    // 1-Click Social Media Direct Share
+                    Button(
+                        onClick = {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                val shareContent = """
+                                    🔥 ${activeClip.hook}
+                                    
+                                    ${activeClip.title}
+                                    ⏱ টাইমস্ট্যাম্প: ${activeClip.start} - ${activeClip.end}
+                                    
+                                    ${activeClip.hashtags}
+                                    
+                                    🎥 সম্পূর্ণ ভিডিও লিংক: https://youtu.be/${video.id}?t=${activeClip.startSeconds}
+                                    
+                                    ✨ Created with MAKLU CUT
+                                """.trimIndent()
+                                putExtra(Intent.EXTRA_TEXT, shareContent)
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "শেয়ার করুন (TikTok, Instagram, Shorts)"))
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE91E63))
+                    ) {
+                        Text("📱 ১-ক্লিকে সোশ্যাল মিডিয়ায় শেয়ার করুন (Reels/TikTok/Shorts)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+
                     Button(
                         onClick = {
                             val ytIntent = Intent(
                                 Intent.ACTION_VIEW,
-                                Uri.parse("https://youtu.be/${video.id}?t=${clip.startSeconds}")
+                                Uri.parse("https://youtu.be/${video.id}?t=${activeClip.startSeconds}")
                             )
                             context.startActivity(ytIntent)
                         },
@@ -1241,7 +1489,7 @@ fun ClipDetailScreen(
                     Button(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val fullText = "${clip.hook}\n\n${clip.title}\n\n${clip.subtitles}\n\n${clip.hashtags}"
+                            val fullText = "${activeClip.hook}\n\n${activeClip.title}\n\n${activeClip.subtitles}\n\n${activeClip.hashtags}"
                             clipboard.setPrimaryClip(ClipData.newPlainText("MAKLU CUT Clip", fullText))
                             Toast.makeText(context, "সাবটাইটেল ও ট্যাগ কপি করা হয়েছে!", Toast.LENGTH_SHORT).show()
                         },
@@ -1252,24 +1500,6 @@ fun ClipDetailScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
                     ) {
                         Text("📋 হুক ও সাবটাইটেল কপি করুন", fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            val shareText = "${clip.hook}\n\n${clip.title}\n\n${clip.hashtags}\n\nভিডিও লিংক: https://youtu.be/${video.id}?t=${clip.startSeconds}"
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                putExtra(Intent.EXTRA_TEXT, shareText)
-                                type = "text/plain"
-                            }
-                            context.startActivity(Intent.createChooser(sendIntent, "Share Clip"))
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    ) {
-                        Text("📤 সোশাল মিডিয়ায় শেয়ার করুন (Shorts/Reels)", fontWeight = FontWeight.Bold)
                     }
                 }
             }
