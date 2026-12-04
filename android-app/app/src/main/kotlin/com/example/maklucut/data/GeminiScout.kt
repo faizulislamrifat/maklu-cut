@@ -11,6 +11,68 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 
+object ViralEmojiHelper {
+    private val EMOJI_KEYWORDS = mapOf(
+        "shock" to "😱", "omg" to "😱", "unbelievable" to "😱", "অবাক" to "😱", "অবিশ্বাস্য" to "😱", "চমকে" to "😱", "ভয়ংকর" to "😱",
+        "secret" to "🤫", "গোপন" to "🤫", "রহস্য" to "🤫",
+        "fire" to "🔥", "hype" to "🔥", "viral" to "🔥", "hot" to "🔥", "সেরা" to "🔥", "আগুন" to "🔥", "দারুণ" to "🔥",
+        "mindblown" to "🤯", "insane" to "🤯", "crazy" to "🤯", "পাগল" to "🤯", "মাথা" to "🤯", "অসাধারণ" to "🤯",
+        "money" to "💰", "cash" to "💰", "rich" to "💰", "dollar" to "💰", "টাকা" to "💰", "লাভ" to "💰", "ব্যবসা" to "💰", "ধনী" to "💰", "কোটি" to "💰",
+        "idea" to "💡", "tip" to "💡", "think" to "💡", "বুদ্ধি" to "💡", "উপায়" to "💡", "টিপস" to "💡",
+        "rocket" to "🚀", "grow" to "🚀", "success" to "🚀", "fast" to "🚀", "উন্নতি" to "🚀", "সফল" to "🚀", "দ্রুত" to "🚀",
+        "target" to "🎯", "goal" to "🎯", "focus" to "🎯", "লক্ষ্য" to "🎯", "টার্গেট" to "🎯", "সঠিক" to "🎯",
+        "warning" to "⚠️", "danger" to "⚠️", "alert" to "⚠️", "বিপদ" to "⚠️", "সতর্ক" to "⚠️", "সাবধান" to "⚠️", "সতর্কতা" to "⚠️",
+        "laugh" to "😂", "funny" to "😂", "joke" to "😂", "হাসি" to "😂", "মজার" to "😂", "কমেডি" to "😂",
+        "cry" to "😢", "sad" to "😢", "কান্না" to "😢", "দুঃখ" to "😢", "কষ্ট" to "😢",
+        "love" to "❤️", "heart" to "❤️", "ভালোবাসা" to "❤️", "মন" to "❤️",
+        "win" to "🏆", "winner" to "🏆", "champion" to "🏆", "জয়" to "🏆", "বিজয়" to "🏆", "চ্যাম্পিয়ন" to "🏆",
+        "wrong" to "❌", "mistake" to "❌", "fail" to "❌", "ভুল" to "❌", "ব্যর্থ" to "❌",
+        "right" to "✅", "true" to "✅", "truth" to "✅", "সত্য" to "✅", "সত্যি" to "✅"
+    )
+
+    private val CATEGORY_EMOJIS = mapOf(
+        "funny" to "😂",
+        "comedy" to "😂",
+        "hype" to "🔥",
+        "drama" to "😱",
+        "shock" to "😱",
+        "insight" to "💡",
+        "tips" to "💡",
+        "education" to "💡",
+        "motivation" to "🚀",
+        "money" to "💰",
+        "business" to "💰",
+        "emotional" to "❤️"
+    )
+
+    private val ALL_EMOJIS = (EMOJI_KEYWORDS.values + CATEGORY_EMOJIS.values + listOf("💥", "⚡", "✨")).toSet()
+
+    fun formatText(text: String, category: String = "", enabled: Boolean = true): String {
+        if (text.isBlank()) return text
+        if (!enabled) {
+            var cleaned = text
+            for (em in ALL_EMOJIS) {
+                cleaned = cleaned.replace(em, "")
+            }
+            return cleaned.replace(Regex("\\s{2,}"), " ").trim()
+        }
+
+        // If already has an emoji from our set, keep as-is
+        if (ALL_EMOJIS.any { text.contains(it) }) {
+            return text
+        }
+
+        val lower = text.lowercase()
+        for ((kw, em) in EMOJI_KEYWORDS) {
+            if (lower.contains(kw)) {
+                return "$em $text"
+            }
+        }
+        val fallback = CATEGORY_EMOJIS[category.lowercase()] ?: "🔥"
+        return "$fallback $text"
+    }
+}
+
 object GeminiScout {
     const val DEFAULT_API_KEY = ""
     const val DEFAULT_MODEL = "gemini-2.5-flash"
@@ -23,7 +85,10 @@ object GeminiScout {
     suspend fun scoutClips(
         video: VideoInfo,
         apiKey: String,
-        modelName: String = DEFAULT_MODEL
+        modelName: String = DEFAULT_MODEL,
+        emojisEnabled: Boolean = true,
+        captionStyle: String = "hormozi",
+        layoutMode: String = "reframe"
     ): List<Clip> = withContext(Dispatchers.IO) {
         val trimmedKey = apiKey.trim()
         if (trimmedKey.isBlank()) {
@@ -41,7 +106,7 @@ object GeminiScout {
         var lastError: Exception? = null
         for (model in modelsToTry) {
             try {
-                return@withContext callGemini(video, trimmedKey, model)
+                return@withContext callGemini(video, trimmedKey, model, emojisEnabled, captionStyle, layoutMode)
             } catch (e: Exception) {
                 lastError = e
             }
@@ -49,7 +114,14 @@ object GeminiScout {
         throw lastError ?: Exception("Failed to scout clips with Gemini AI.")
     }
 
-    private fun callGemini(video: VideoInfo, apiKey: String, model: String): List<Clip> {
+    private fun callGemini(
+        video: VideoInfo,
+        apiKey: String,
+        model: String,
+        emojisEnabled: Boolean,
+        captionStyle: String,
+        layoutMode: String
+    ): List<Clip> {
         val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
         
         val isBengali = hasBengali(video.title) || hasBengali(video.transcript) || hasBengali(video.description)
@@ -88,6 +160,7 @@ object GeminiScout {
                - When a viewer finishes watching the clip, they must 100% understand the core point ("মূল কথা") without feeling confused or feeling that context was lost.
             4. CLIP LENGTH: Each clip must be between 25 and 90 seconds.
             5. LANGUAGE: ${if (isBengali) "BENGALI (বাংলা). Provide hooks, titles, descriptions, and subtitles in fluent natural Bengali (বাংলা)." else "English or match video language."}
+            6. VIRAL EMOJIS & CATEGORY: ${if (emojisEnabled) "Include expressive Hormozi/MrBeast style emojis (🔥😱🤯💰💡🚀🎯) inside hooks and key subtitle lines." else "Keep hooks and subtitles clean without emojis."} Classify each clip's category (hype, funny, insight, motivation, shock, money, emotional) and list 2-4 key highlight_words.
             
             Return ONLY a valid JSON Array of objects with NO markdown formatting, matching this exact schema:
             [
@@ -97,11 +170,13 @@ object GeminiScout {
                 "start_seconds": 75,
                 "end_seconds": 125,
                 "score": 96,
+                "category": "motivation",
+                "highlight_words": ["সফল", "ভুল", "শিক্ষা"],
                 "hook": "এই ভুলটি আপনিও করছেন না তো? 😱",
                 "title": "সফল হওয়ার মূল চাবিকাঠি",
                 "description": "ভিডিওটি থেকে জানুন কীভাবে সঠিক সিদ্ধান্ত নিতে হয়!",
                 "hashtags": "#Shorts #Reels #TikTok #Viral #MAKLUCUT",
-                "subtitles": "[01:15] আপনি যদি জীবনে সফল হতে চান\n[01:25] তাহলে এই একটি ভুল কখনো করবেন না\n[01:45] আর সেটাই হলো আজকের মূল শিক্ষা।"
+                "subtitles": "[01:15] আপনি যদি জীবনে সফল হতে চান 🚀\n[01:25] তাহলে এই একটি ভুল কখনো করবেন না ❌\n[01:45] আর সেটাই হলো আজকের মূল শিক্ষা 💡"
               }
             ]
         """.trimIndent()
@@ -127,11 +202,16 @@ object GeminiScout {
                 throw Exception("Gemini API error (HTTP ${response.code}): $errBody")
             }
             val respBody = response.body?.string() ?: ""
-            return parseGeminiResponse(respBody)
+            return parseGeminiResponse(respBody, emojisEnabled, captionStyle, layoutMode)
         }
     }
 
-    private fun parseGeminiResponse(jsonString: String): List<Clip> {
+    private fun parseGeminiResponse(
+        jsonString: String,
+        emojisEnabled: Boolean,
+        captionStyle: String,
+        layoutMode: String
+    ): List<Clip> {
         val root = JSONObject(jsonString)
         val candidates = root.optJSONArray("candidates")
         if (candidates == null || candidates.length() == 0) {
@@ -168,7 +248,17 @@ object GeminiScout {
             val startSec = item.optInt("start_seconds", parseSeconds(startStr))
             val endSec = item.optInt("end_seconds", parseSeconds(endStr).coerceAtLeast(startSec + 15))
             val score = item.optInt("score", 90)
-            val hook = item.optString("hook", "Viral Moment")
+            val category = item.optString("category", "hype")
+            val hlArray = item.optJSONArray("highlight_words")
+            val highlightWords = mutableListOf<String>()
+            if (hlArray != null) {
+                for (j in 0 until hlArray.length()) {
+                    val w = hlArray.optString(j, "").trim()
+                    if (w.isNotBlank()) highlightWords.add(w)
+                }
+            }
+            val rawHook = item.optString("hook", "Viral Moment")
+            val hook = ViralEmojiHelper.formatText(rawHook, category, emojisEnabled)
             val title = item.optString("title", "Clip #${i + 1}")
             val description = item.optString("description", "")
             val hashtags = item.optString("hashtags", "#Shorts #Reels #MAKLUCUT")
@@ -186,7 +276,12 @@ object GeminiScout {
                     title = title,
                     description = description,
                     hashtags = hashtags,
-                    subtitles = subtitles
+                    subtitles = subtitles,
+                    category = category,
+                    highlightWords = highlightWords,
+                    emojisEnabled = emojisEnabled,
+                    captionStyle = captionStyle,
+                    layoutMode = layoutMode
                 )
             )
         }

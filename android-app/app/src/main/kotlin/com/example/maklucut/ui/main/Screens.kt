@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import com.example.maklucut.data.Clip
 import com.example.maklucut.data.DownloadHelper
 import com.example.maklucut.data.GeminiScout
 import com.example.maklucut.data.VideoInfo
+import com.example.maklucut.data.ViralEmojiHelper
 import com.example.maklucut.data.YouTubeHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -352,6 +354,11 @@ fun HomeScreen(
 
     var showApiKeyPromptDialog by remember { mutableStateOf(false) }
 
+    // Web-synced viral clip options (Feature 1 & Feature 2)
+    var emojisEnabled by remember { mutableStateOf(true) }
+    var selectedStyle by remember { mutableStateOf("hormozi") }
+    var selectedLayout by remember { mutableStateOf("reframe") }
+
     // Direct in-app download target
     var downloadClipTarget by remember { mutableStateOf<Clip?>(null) }
 
@@ -393,7 +400,10 @@ fun HomeScreen(
                 val foundClips = GeminiScout.scoutClips(
                     video = video,
                     apiKey = apiKey,
-                    modelName = modelName
+                    modelName = modelName,
+                    emojisEnabled = emojisEnabled,
+                    captionStyle = selectedStyle,
+                    layoutMode = selectedLayout
                 )
                 clips = foundClips
                 statusText = ""
@@ -678,6 +688,117 @@ fun HomeScreen(
                             }
                         }
 
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = Color(0xFF2A2A32))
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Caption Style & Viral Emojis (Feature 1 synced from Web)
+                        Text(
+                            text = "🎨 ক্যাপশন স্টাইল:",
+                            color = Color(0xFFA0A0A8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(
+                                listOf(
+                                    "hormozi" to "🔥 Hormozi",
+                                    "bounce" to "⚡ Bounce",
+                                    "hype" to "🔴 Hype",
+                                    "clean" to "✨ Clean",
+                                    "siliguri" to "🇧🇩 বাংলা"
+                                )
+                            ) { (key, label) ->
+                                val active = selectedStyle == key
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) Color(0xFFFE6230) else Color(0xFF262630))
+                                        .clickable {
+                                            selectedStyle = key
+                                            if (key == "hormozi") emojisEnabled = true
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (active) Color.White else Color(0xFFD0D0D8),
+                                        fontSize = 11.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Viral Emojis Toggle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF141418))
+                                .clickable { emojisEnabled = !emojisEnabled }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "💥 Viral Emojis (Hormozi / MrBeast Pop-up)",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = emojisEnabled,
+                                onCheckedChange = { emojisEnabled = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Color(0xFFFE6230)
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Layout & Smart Auto-Reframe (Feature 2 synced from Web)
+                        Text(
+                            text = "📐 লেআউট ও স্মার্ট অটো-রিফ্রেম:",
+                            color = Color(0xFFA0A0A8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(
+                                listOf(
+                                    "reframe" to "👤 9:16 Smart Reframe",
+                                    "blur" to "9:16 Blur",
+                                    "crop" to "9:16 Crop",
+                                    "square" to "1:1 Square",
+                                    "wide" to "16:9 Wide"
+                                )
+                            ) { (key, label) ->
+                                val active = selectedLayout == key
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) Color(0xFF1565C0) else Color(0xFF262630))
+                                        .clickable { selectedLayout = key }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (active) Color.White else Color(0xFFD0D0D8),
+                                        fontSize = 11.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Button(
@@ -864,6 +985,30 @@ fun HomeScreen(
                                 )
                             }
 
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (clip.layoutMode == "reframe") {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x331565C0))
+                                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    ) {
+                                        Text("👤 Smart Auto-Reframe", color = Color(0xFF64B5F6), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                if (clip.emojisEnabled) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color(0x3300E676))
+                                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                                    ) {
+                                        Text("💥 Viral Emojis", color = Color(0xFF00E676), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+
                             Spacer(modifier = Modifier.height(14.dp))
 
                             // Action buttons: Preview, Direct In-App Download, Share
@@ -925,9 +1070,21 @@ fun ClipDetailScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedRatio by remember { mutableStateOf("9:16") } // "9:16", "1:1", "16:9"
-    var subtitleColor by remember { mutableStateOf(Color(0xFFFFD700)) } // Gold
-    var subtitleFontSize by remember { mutableFloatStateOf(18f) }
+    var selectedLayout by remember { mutableStateOf(clip.layoutMode.ifBlank { "reframe" }) } // "reframe", "blur", "crop", "square", "wide"
+    var speakerFocus by remember { mutableStateOf("AUTO") } // "AUTO", "LEFT", "CENTER", "RIGHT"
+    var selectedStyle by remember { mutableStateOf(clip.captionStyle.ifBlank { "hormozi" }) } // "hormozi", "bounce", "hype", "clean", "siliguri"
+    var viralEmojisEnabled by remember { mutableStateOf(clip.emojisEnabled) }
+    var subtitleColor by remember {
+        mutableStateOf(
+            when (clip.captionStyle) {
+                "hormozi" -> Color(0xFF00E676)
+                "hype" -> Color(0xFFFF5252)
+                "clean" -> Color(0xFF00E5FF)
+                else -> Color(0xFFFFD700)
+            }
+        )
+    }
+    var subtitleFontSize by remember { mutableFloatStateOf(if (clip.captionStyle == "hormozi") 19f else 18f) }
     var subtitlePosition by remember { mutableStateOf("BOTTOM") } // "BOTTOM", "MIDDLE", "TOP"
 
     // Timeline trimming & fine-tuning state
@@ -947,15 +1104,23 @@ fun ClipDetailScreen(
         return String.format("%02d:%02d", m, remainder)
     }
 
-    val activeClip = remember(curStartSeconds, curEndSeconds, curHook, curSubtitles, curTitle) {
+    val displayHook = remember(curHook, clip.category, viralEmojisEnabled, selectedStyle) {
+        val withEmoji = ViralEmojiHelper.formatText(curHook, clip.category, viralEmojisEnabled)
+        if (selectedStyle in listOf("hormozi", "bounce", "hype")) withEmoji.uppercase() else withEmoji
+    }
+
+    val activeClip = remember(curStartSeconds, curEndSeconds, displayHook, curSubtitles, curTitle, selectedLayout, selectedStyle, viralEmojisEnabled) {
         clip.copy(
             start = formatSecondsToTime(curStartSeconds),
             end = formatSecondsToTime(curEndSeconds),
             startSeconds = curStartSeconds,
             endSeconds = curEndSeconds,
-            hook = curHook,
+            hook = displayHook,
             title = curTitle,
-            subtitles = curSubtitles
+            subtitles = curSubtitles,
+            layoutMode = selectedLayout,
+            captionStyle = selectedStyle,
+            emojisEnabled = viralEmojisEnabled
         )
     }
 
@@ -997,9 +1162,9 @@ fun ClipDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(
-                                when (selectedRatio) {
-                                    "9:16" -> 400.dp
-                                    "1:1" -> 300.dp
+                                when (selectedLayout) {
+                                    "reframe", "blur", "crop" -> 400.dp
+                                    "square" -> 300.dp
                                     else -> 220.dp
                                 }
                             )
@@ -1036,15 +1201,49 @@ fun ClipDetailScreen(
                             )
                         }
 
-                        // Aspect ratio crop guide overlay
-                        if (selectedRatio == "9:16") {
+                        // Aspect ratio & Smart Auto-Reframe crop guide overlay
+                        if (selectedLayout == "reframe") {
+                            val align = when (speakerFocus) {
+                                "LEFT" -> Alignment.CenterStart
+                                "RIGHT" -> Alignment.CenterEnd
+                                else -> Alignment.Center
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = align
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .aspectRatio(9f / 16f)
+                                        .border(2.dp, Color(0xCC00E676), RoundedCornerShape(8.dp))
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(10.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xCC1565C0))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "👤 AI Smart Reframe • ${if (speakerFocus == "AUTO") "Active Speaker" else speakerFocus}",
+                                    color = Color.White,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        } else if (selectedLayout == "blur" || selectedLayout == "crop") {
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .aspectRatio(9f / 16f)
                                     .border(2.dp, Color(0x88FE6230), RoundedCornerShape(8.dp))
                             )
-                        } else if (selectedRatio == "1:1") {
+                        } else if (selectedLayout == "square") {
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
@@ -1053,7 +1252,7 @@ fun ClipDetailScreen(
                             )
                         }
 
-                        // Subtitle Overlay Simulation
+                        // Subtitle Overlay Simulation (Hormozi / Viral Emoji aware)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1066,9 +1265,14 @@ fun ClipDetailScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xCC000000))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xDD000000))
+                                    .border(
+                                        width = if (selectedStyle == "hormozi") 1.5.dp else 0.dp,
+                                        color = if (selectedStyle == "hormozi") Color(0xFF00E676) else Color.Transparent,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
                             ) {
                                 Text(
                                     text = activeClip.hook,
@@ -1083,7 +1287,7 @@ fun ClipDetailScreen(
                 }
             }
 
-            // 1. Aspect Ratio Selector
+            // 1. Format & AI Smart Auto-Reframe Selector
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1092,34 +1296,76 @@ fun ClipDetailScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "📐 ফরম্যাট ও রেশিও নির্বাচন:",
+                            text = "📐 ফরম্যাট ও স্মার্ট অটো-রিফ্রেম নির্বাচন:",
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf("9:16 (Shorts/Reels)", "1:1 (Square)", "16:9 (Landscape)").forEach { ratioLabel ->
-                                val ratioKey = ratioLabel.substringBefore(" ")
-                                val isSelected = selectedRatio == ratioKey
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(
+                                listOf(
+                                    "reframe" to "👤 9:16 Smart Reframe",
+                                    "blur" to "9:16 Blur",
+                                    "crop" to "9:16 Crop",
+                                    "square" to "1:1 Square",
+                                    "wide" to "16:9 Wide"
+                                )
+                            ) { (layoutKey, layoutLabel) ->
+                                val isSelected = selectedLayout == layoutKey
                                 Box(
                                     modifier = Modifier
-                                        .weight(1f)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (isSelected) Color(0xFFFE6230) else Color(0xFF2A2A32))
-                                        .clickable { selectedRatio = ratioKey }
-                                        .padding(vertical = 8.dp),
+                                        .clickable { selectedLayout = layoutKey }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = ratioKey,
+                                        text = layoutLabel,
                                         color = if (isSelected) Color.White else Color(0xFFA0A0A8),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
+                                }
+                            }
+                        }
+
+                        if (selectedLayout == "reframe") {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "🎯 স্পিকার ট্র্যাকিং ফোকাস:",
+                                color = Color(0xFFA0A0A8),
+                                fontSize = 11.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    "AUTO" to "🤖 Auto",
+                                    "LEFT" to "⬅️ বাম",
+                                    "CENTER" to "⏺️ মাঝে",
+                                    "RIGHT" to "➡️ ডান"
+                                ).forEach { (focusKey, focusLabel) ->
+                                    val active = speakerFocus == focusKey
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (active) Color(0xFF1565C0) else Color(0xFF2A2A32))
+                                            .clickable { speakerFocus = focusKey }
+                                            .padding(vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = focusLabel,
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1265,7 +1511,7 @@ fun ClipDetailScreen(
                 }
             }
 
-            // 3. Subtitle Customization
+            // 3. Subtitle Customization (Hormozi Style & Viral Emojis)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1274,12 +1520,94 @@ fun ClipDetailScreen(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
-                            text = "🎨 বাংলা সাবটাইটেল স্টাইল ও কালার:",
+                            text = "🎨 ক্যাপশন স্টাইল, ভাইরাল ইমোজি ও কালার:",
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(
+                                listOf(
+                                    "hormozi" to "🔥 Hormozi",
+                                    "bounce" to "⚡ Bounce",
+                                    "hype" to "🔴 Hype",
+                                    "clean" to "✨ Clean",
+                                    "siliguri" to "🇧🇩 বাংলা"
+                                )
+                            ) { (styleKey, styleLabel) ->
+                                val active = selectedStyle == styleKey
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) Color(0xFFFE6230) else Color(0xFF2A2A32))
+                                        .clickable {
+                                            selectedStyle = styleKey
+                                            when (styleKey) {
+                                                "hormozi" -> {
+                                                    subtitleColor = Color(0xFF00E676)
+                                                    subtitleFontSize = 19f
+                                                    viralEmojisEnabled = true
+                                                }
+                                                "bounce" -> {
+                                                    subtitleColor = Color(0xFFFFD700)
+                                                    subtitleFontSize = 18f
+                                                }
+                                                "hype" -> {
+                                                    subtitleColor = Color(0xFFFF5252)
+                                                    subtitleFontSize = 19f
+                                                }
+                                                "clean" -> {
+                                                    subtitleColor = Color(0xFF00E5FF)
+                                                    subtitleFontSize = 16f
+                                                }
+                                                else -> {
+                                                    subtitleColor = Color(0xFF00E5FF)
+                                                    subtitleFontSize = 18f
+                                                }
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = styleLabel,
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF141418))
+                                .clickable { viralEmojisEnabled = !viralEmojisEnabled }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "💥 Viral Emojis (Hormozi / MrBeast Pop-up)",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = viralEmojisEnabled,
+                                onCheckedChange = { viralEmojisEnabled = it },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Color(0xFFFE6230)
+                                )
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1665,7 +1993,7 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Version: 2.4 (Standalone Mobile)",
+                                    text = "Version: 2.5 (Viral Emojis + Smart Auto-Reframe)",
                                     color = Color(0xFF9E9EA4),
                                     fontSize = 12.sp
                                 )
@@ -1673,7 +2001,7 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Created by Faizul Islam Rifat\n\nবৈশিষ্ট্যসমূহ:\n• ১০০% সরাসরি ফোনে ডাউনলোড (কোনো বাহ্যিক ওয়েবসাইটে নেবে না)।\n• ইউটিউব অ্যাপের Share মেনু থেকে সরাসরি ভিডিও ওপেন করার সুবিধা।\n• এপিআই কী কোনো সার্ভার বা গিটহাবে জমা থাকে না, কেবল আপনার ফোনেই থাকে।\n• আকর্ষণীয় ব্র্যান্ড লোগো ও বাংলা সাবটাইটেল সাপোর্ট।",
+                            text = "Created by Faizul Islam Rifat\n\nবৈশিষ্ট্যসমূহ:\n• 💥 AI Viral Emojis (Hormozi / MrBeast Pop-up) ও ক্যাপশন স্টাইল প্রিসেট।\n• 👤 9:16 AI Smart Auto-Reframe (Active Speaker Tracking) ও স্পিকার ফোকাস।\n• ১০০% সরাসরি ফোনে ডাউনলোড (কোনো বাহ্যিক ওয়েবসাইটে নেবে না)।\n• ইউটিউব অ্যাপের Share মেনু থেকে সরাসরি ভিডিও ওপেন করার সুবিধা।\n• এপিআই কী কোনো সার্ভার বা গিটহাবে জমা থাকে না, কেবল আপনার ফোনেই থাকে।",
                             color = Color(0xFFA0A0A8),
                             fontSize = 13.sp,
                             lineHeight = 18.sp

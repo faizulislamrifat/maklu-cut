@@ -22,6 +22,11 @@ data class Clip(
     val title: String,
     val description: String,
     val hashtags: String,
-    val subtitles: String = ""
+    val subtitles: String = "",
+    val category: String = "",
+    val highlightWords: List<String> = emptyList(),
+    val emojisEnabled: Boolean = true,
+    val captionStyle: String = "hormozi",
+    val layoutMode: String = "reframe"
 )
 
