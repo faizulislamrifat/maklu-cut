@@ -1,5 +1,12 @@
 # MAKLU CUT 🎬
 
+
+
+[![Python](https://img.shields.io/badge/Python-3.10+-3776ab?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
+[![Discussions](https://img.shields.io/badge/Community-Discussions-00e5ff?style=for-the-badge&logo=github&logoColor=black)](https://github.com/faizulislamrifat/maklu-cut/discussions)
+[![Author](https://img.shields.io/badge/Author-Faizul_Islam_Rifat-7c5cfc?style=for-the-badge&logo=vercel&logoColor=white)](https://faizul-islam-rifat.vercel.app)
+
 Turn long videos, podcasts, and live streams into viral, captioned short clips ready to post on **YouTube Shorts**, **Instagram Reels**, **TikTok**, and **Facebook**. 
 
 Free and open-source: run it 100% locally on your computer or host it on a server with your own AI key.
@@ -176,3 +183,13 @@ See [DEPLOY.md](DEPLOY.md) for full server deployment details.
 
 This project is licensed under the **[MIT License](LICENSE)**.  
 Caption fonts in `studio/fonts/` are licensed under the SIL Open Font License (OFL).
+
+
+---
+
+## 💬 Feedback & Community
+
+Have a feature idea, clip workflow suggestion, or bug report?
+- 🐛 **Bug Reports & Feature Requests:** [Open an Issue](https://github.com/faizulislamrifat/maklu-cut/issues)
+- 💡 **Questions, Tips & Community:** [Join GitHub Discussions](https://github.com/faizulislamrifat/maklu-cut/discussions)
+- 🌐 **Author Portfolio:** [faizul-islam-rifat.vercel.app](https://faizul-islam-rifat.vercel.app)
